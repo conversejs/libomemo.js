@@ -21,7 +21,8 @@ async function makeBundle(
     const identity = (await store.getIdentityKeyPair())!;
     const registrationId = (await store.getLocalRegistrationId())!;
     const [preKey, signedPreKey] = await Promise.all([
-        KeyHelper.generatePreKey(preKeyId),
+        // Not KeyHelper.generatePreKey, which refuses the id 0 that some clients publish.
+        internalCrypto.createKeyPair().then((keyPair) => ({ keyId: preKeyId, keyPair })),
         KeyHelper.generateSignedPreKey(identity, spkId, version),
     ]);
     await store.storePreKey(preKeyId, preKey.keyPair);
@@ -44,6 +45,30 @@ async function makeBundle(
     };
 }
 
+describe("legacy key exchange without a PreKey", function () {
+    it("is not taken to use the PreKey with id 0", async function () {
+        const version = "eu.siacs.conversations.axolotl";
+        const ALICE = new OMEMOAddress("alice@example.org", 1);
+        const BOB = new OMEMOAddress("bob@example.org", 1);
+        const alice = new InMemoryStore();
+        const bob = new InMemoryStore();
+        await Promise.all([generateIdentity(alice), generateIdentity(bob)]);
+        const bundle = await makeBundle(bob, version, 0, 1);
+        delete bundle.preKey;
+        await new SessionBuilder(alice, BOB, version).processPreKey(bundle);
+
+        const message = util.toArrayBuffer("no prekey") as ArrayBuffer;
+        const { body } = await new SessionCipher(alice, BOB, version).encrypt(message);
+        const { plaintext } = await new SessionCipher(
+            bob,
+            ALICE,
+            version
+        ).decryptPreKeyWhisperMessage(body, "binary");
+        assertEqualArrayBuffers(plaintext, message);
+        assert.isDefined(await bob.loadPreKey(0));
+    });
+});
+
 describe("OMEMO end-to-end (both versions)", function () {
     for (const version of ["eu.siacs.conversations.axolotl", "urn:xmpp:omemo:2"] as const) {
         describe(version, function () {
@@ -63,6 +88,24 @@ describe("OMEMO end-to-end (both versions)", function () {
                 await builder.processPreKey(bundle);
                 aliceCipher = new SessionCipher(aliceStore, BOB, version);
                 bobCipher = new SessionCipher(bobStore, ALICE, version);
+            });
+
+            it("decrypts a key exchange that uses a PreKey with id 0", async function () {
+                const alice = new InMemoryStore();
+                const bob = new InMemoryStore();
+                await Promise.all([generateIdentity(alice), generateIdentity(bob)]);
+                const bundle = await makeBundle(bob, version, 0, 1);
+                await new SessionBuilder(alice, BOB, version).processPreKey(bundle);
+
+                const message = util.toArrayBuffer("prekey zero") as ArrayBuffer;
+                const { body } = await new SessionCipher(alice, BOB, version).encrypt(message);
+                const { plaintext } = await new SessionCipher(
+                    bob,
+                    ALICE,
+                    version
+                ).decryptPreKeyWhisperMessage(body, "binary");
+                assertEqualArrayBuffers(plaintext, message);
+                assert.isUndefined(await bob.loadPreKey(0));
             });
 
             it("stores the protocol version on the session", function () {

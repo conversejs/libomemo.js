@@ -132,7 +132,8 @@ export class SessionBuilder {
         }
 
         const results = await Promise.all([
-            message.preKeyId ? this.#store.loadPreKey(message.preKeyId) : Promise.resolve(),
+            // 0 is not a valid id, but some clients have published PreKeys with it.
+            message.preKeyId != null ? this.#store.loadPreKey(message.preKeyId) : Promise.resolve(),
             this.#store.loadSignedPreKey(message.signedPreKeyId),
         ]);
 
