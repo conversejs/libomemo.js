@@ -44,6 +44,16 @@ describe("KeyHelper", function () {
             }
             expect(error).to.be.an.instanceof(TypeError);
         });
+
+        it("throws on id 0, because ids start at 1", async function () {
+            let error;
+            try {
+                await KeyHelper.generatePreKey(0);
+            } catch (e) {
+                error = e;
+            }
+            expect(error).to.be.an.instanceof(TypeError);
+        });
     });
 
     describe("generateSignedPreKey", function () {

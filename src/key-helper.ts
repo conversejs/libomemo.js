@@ -1,5 +1,5 @@
 import { internalCrypto, getRandomBytes } from "./crypto";
-import { isNonNegativeInteger } from "./helpers";
+import { isNonNegativeInteger, isPositiveInteger } from "./helpers";
 import { getProtocolProfile } from "./session/protocol-profile";
 import { KeyId, OMEMOVersion } from "./session/types";
 import { KeyPair, PreKey, SignedPreKey } from "./types";
@@ -45,7 +45,8 @@ export const KeyHelper = {
     },
 
     async generatePreKey(keyId: KeyId): Promise<PreKey> {
-        if (!isNonNegativeInteger(keyId)) {
+        // XEP-0384 only allows PreKey ids from 1 upwards.
+        if (!isPositiveInteger(keyId)) {
             throw new TypeError(`Invalid argument for keyId: ${keyId}`);
         }
 

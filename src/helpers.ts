@@ -7,6 +7,11 @@ export function isNonNegativeInteger(n: unknown): n is number {
     return typeof n === "number" && n % 1 === 0 && n >= 0;
 }
 
+/** Check if a value is a positive integer. */
+export function isPositiveInteger(n: unknown): n is number {
+    return isNonNegativeInteger(n) && n > 0;
+}
+
 function toString(thing: BinaryData): string {
     if (typeof thing === "string") {
         return thing;

@@ -115,6 +115,7 @@ const registrationId = KeyHelper.generateRegistrationId();
 const identityKeyPair = await KeyHelper.generateIdentityKeyPair();
 // Store identityKeyPair somewhere durable and safe.
 
+// PreKey ids start at 1, 0 is not valid.
 const preKey = await KeyHelper.generatePreKey(keyId);
 store.storePreKey(preKey.keyId, preKey.keyPair);
 

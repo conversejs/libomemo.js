@@ -1,5 +1,13 @@
 # CHANGES
 
+## Unreleased
+
+- **Breaking:** `KeyHelper.generatePreKey` throws a `TypeError` for id 0. XEP-0384
+  only allows ids from 1 upwards, so number your PreKeys from 1.
+- Fix "Bad MAC" on the first message to a device that did publish a PreKey with
+  id 0 ([converse.js#4167](https://github.com/conversejs/converse.js/issues/4167)).
+  With legacy OMEMO both sides need this fix, with OMEMO 2 only the recipient.
+
 ## 3.0.0 (2026-08-06)
 
 ### Off-main-thread crypto and a wasm-free `worker-client` build

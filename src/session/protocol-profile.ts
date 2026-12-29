@@ -311,7 +311,7 @@ const OMEMO_0_3_0: ProtocolProfile = {
             baseKey: new Uint8Array(parts.baseKey),
             identityKey: new Uint8Array(parts.ourIdentityKey.pubKey),
             message: framedMessage,
-            preKeyId: parts.preKeyId ? parts.preKeyId : undefined,
+            preKeyId: parts.preKeyId,
             registrationId: parts.registrationId,
             signedPreKeyId: parts.signedPreKeyId,
         });
@@ -333,7 +333,11 @@ const OMEMO_0_3_0: ProtocolProfile = {
         ) as unknown as PreKeyWhisperMessageProto;
         return {
             registrationId: proto.registrationId,
-            preKeyId: proto.preKeyId,
+            // An absent field reads as 0 (the protobuf default), which must not be
+            // confused with a PreKey whose id is 0.
+            preKeyId: Object.prototype.hasOwnProperty.call(proto, "preKeyId")
+                ? proto.preKeyId
+                : undefined,
             signedPreKeyId: proto.signedPreKeyId,
             baseKey: toExactBuffer(proto.baseKey),
             identityKey: toExactBuffer(proto.identityKey),
@@ -455,6 +459,7 @@ const OMEMO_2: ProtocolProfile = {
         // messages flowing through the one bytes-based contract.
         const authMsg = OMEMOAuthenticatedMessage.decode(framedMessage);
         const kex = OMEMOKeyExchange.create({
+            // Required on the wire, so 0 also stands for "no PreKey".
             pk_id: parts.preKeyId ?? 0,
             spk_id: parts.signedPreKeyId,
             ik: new Uint8Array(ik),
@@ -478,6 +483,8 @@ const OMEMO_2: ProtocolProfile = {
         // that a standalone message uses.
         const framedMessage = OMEMOAuthenticatedMessage.encode(proto.message).finish();
         return {
+            // 0 is either a PreKey with id 0 or no PreKey at all. We can't tell which, and
+            // assume the former, since a bundle without PreKeys is the rarer case.
             preKeyId: proto.pk_id,
             signedPreKeyId: proto.spk_id,
             baseKey: addKeyType(toExactBuffer(proto.ek)),
